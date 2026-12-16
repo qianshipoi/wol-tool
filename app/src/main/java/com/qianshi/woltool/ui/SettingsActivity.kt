@@ -22,6 +22,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.qianshi.woltool.notification.WakeNotifier
 import com.qianshi.woltool.ui.theme.WolToolTheme
+import com.qianshi.woltool.update.ApkInstaller
+import com.qianshi.woltool.update.UpdateManager
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class SettingsActivity : ComponentActivity() {
@@ -40,6 +45,18 @@ class SettingsActivity : ComponentActivity() {
                 var canPostNotifications by remember {
                     mutableStateOf(WakeNotifier.canPost(context))
                 }
+                val currentVersion = remember {
+                    UpdateManager.currentVersionName(context)
+                }
+                var checkingUpdate by remember { mutableStateOf(false) }
+                var availableRelease by remember {
+                    mutableStateOf<UpdateManager.ReleaseInfo?>(null)
+                }
+                var downloading by remember { mutableStateOf(false) }
+                var downloadProgress by remember { mutableStateOf<Float?>(null) }
+                var downloadedApk by remember { mutableStateOf<File?>(null) }
+                var updateError by remember { mutableStateOf<String?>(null) }
+                var downloadJob by remember { mutableStateOf<Job?>(null) }
 
                 fun openSystemNotificationSettings() {
                     val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -64,6 +81,108 @@ class SettingsActivity : ComponentActivity() {
                         if (result == SnackbarResult.ActionPerformed) {
                             openSystemNotificationSettings()
                         }
+                    }
+                }
+
+                fun showMessage(message: String) {
+                    scope.launch { snackbarHostState.showSnackbar(message) }
+                }
+
+                fun checkForUpdates() {
+                    if (checkingUpdate) return
+                    checkingUpdate = true
+                    scope.launch {
+                        try {
+                            val result = UpdateManager.checkLatestRelease()
+                            val release = result.getOrNull()
+                            if (release == null) {
+                                snackbarHostState.showSnackbar(
+                                    "检查更新失败：${result.exceptionOrNull()?.message ?: "网络错误"}",
+                                )
+                            } else if (UpdateManager.isNewerVersion(release.tagName, currentVersion)) {
+                                availableRelease = release
+                                downloadedApk = null
+                                updateError = null
+                                downloadProgress = null
+                            } else {
+                                snackbarHostState.showSnackbar(
+                                    "当前已是最新版本（$currentVersion）",
+                                )
+                            }
+                        } finally {
+                            checkingUpdate = false
+                        }
+                    }
+                }
+
+                fun startDownload() {
+                    val release = availableRelease ?: return
+                    if (downloading || release.apkUrl == null) return
+                    downloading = true
+                    downloadProgress = 0f
+                    downloadedApk = null
+                    updateError = null
+                    downloadJob = scope.launch {
+                        try {
+                            val file = UpdateManager.downloadApk(context, release) { progress ->
+                                downloadProgress = progress
+                            }
+                            downloadedApk = file
+                            downloading = false
+                            downloadJob = null
+                            if (!ApkInstaller.canInstall(context)) {
+                                ApkInstaller.openInstallPermissionSettings(context)
+                                snackbarHostState.showSnackbar(
+                                    "请允许本应用安装更新，返回后点击「安装更新」",
+                                )
+                            } else if (!ApkInstaller.install(context, file)) {
+                                updateError = "无法打开系统安装器"
+                            }
+                        } catch (cancellation: CancellationException) {
+                            downloading = false
+                            downloadJob = null
+                            throw cancellation
+                        } catch (exception: Exception) {
+                            downloading = false
+                            downloadJob = null
+                            updateError = exception.message ?: "下载失败"
+                        }
+                    }
+                }
+
+                fun cancelDownload() {
+                    downloadJob?.cancel()
+                    downloadJob = null
+                    downloading = false
+                    downloadProgress = null
+                }
+
+                fun installDownloaded() {
+                    val file = downloadedApk ?: return
+                    if (!ApkInstaller.canInstall(context)) {
+                        ApkInstaller.openInstallPermissionSettings(context)
+                        showMessage("请允许本应用安装更新，返回后点击「安装更新」")
+                        return
+                    }
+                    if (!ApkInstaller.install(context, file)) {
+                        updateError = "无法打开系统安装器"
+                    }
+                }
+
+                fun dismissUpdateDialog() {
+                    if (downloading) return
+                    availableRelease = null
+                    downloadedApk = null
+                    updateError = null
+                    downloadProgress = null
+                }
+
+                fun openReleasePage(url: String) {
+                    if (url.isBlank()) return
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }.onFailure {
+                        showMessage("无法打开发布页面")
                     }
                 }
 
@@ -106,7 +225,27 @@ class SettingsActivity : ComponentActivity() {
                     onOpenSystemNotificationSettings = { openSystemNotificationSettings() },
                     onBack = { finish() },
                     snackbarHostState = snackbarHostState,
+                    currentVersion = currentVersion,
+                    checkingUpdate = checkingUpdate,
+                    onCheckUpdate = { checkForUpdates() },
                 )
+
+                val release = availableRelease
+                if (release != null) {
+                    UpdateDialog(
+                        release = release,
+                        currentVersion = currentVersion,
+                        downloading = downloading,
+                        progress = downloadProgress,
+                        downloaded = downloadedApk != null,
+                        error = updateError,
+                        onDownload = { startDownload() },
+                        onInstall = { installDownloaded() },
+                        onOpenReleasePage = { openReleasePage(release.htmlUrl) },
+                        onCancelDownload = { cancelDownload() },
+                        onDismiss = { dismissUpdateDialog() },
+                    )
+                }
             }
         }
     }

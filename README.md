@@ -11,6 +11,7 @@
 - **发送前测试**：编辑页可直接发送测试魔术包，无需保存。
 - **桌面小组件**：2×1 尺寸，添加时选择设备，之后点按直接唤醒并显示结果。
 - **下拉快捷开关**：最多 8 个快捷设置磁贴，每个可绑定一台设备；在通知栏 / 控制中心点按即可直接唤醒，无需打开 App；可在设置中开启唤醒结果通知。
+- **应用内更新**：在「设置」中检查 GitHub Releases，发现新版本后可下载 APK 并调起系统安装。
 - **远程唤醒（Tailscale 中继）**：一台手机在家里做中继，另一台手机在外网通过 Tailscale 发指令。
 - **二维码分享中继**：中继页生成二维码，远程页扫码后自动填入中继地址与令牌并读取设备；没有相机权限或只有截图时，可从系统相册导入二维码。
 - **Material 3 Expressive 界面**：官方 `MotionScheme.expressive()` 动效、折叠标题栏、变形 `LoadingIndicator` 与波浪进度条、主题色圆形转场与预测式返回。
@@ -47,7 +48,57 @@ adb install -r dist/WolTool-debug.apk
 
 `dist/`、APK 与构建日志已在 `.gitignore` 中排除，仓库只提交源码与文档。
 
+### 本地开发签名
+
+本地 debug 和 release 构建会读取 `D:\keys\woltool\keystore.properties`，存在时统一使用其中的发布密钥签名（也可用环境变量 `WOLTOOL_LOCAL_KEYSTORE_PROPERTIES` 指向其他路径）。文件格式：
+
+```properties
+storeFile=D:/keys/woltool/wol-release.jks
+storePassword=<keystore 密码>
+keyAlias=<密钥别名>
+keyPassword=<key 密码>
+```
+
+该文件不存在时，debug 继续使用 Android 默认调试签名，release 保持未签名；CI 则使用 `WOLTOOL_RELEASE_*` 环境变量。`*.jks`、`*.keystore`、`*.b64` 和 `keystore.properties` 已加入 `.gitignore`，密钥文件请始终放在仓库目录之外。
+
 技术栈：Kotlin 2.4.21、Jetpack Compose 1.12（BOM 2026.09.00）、Material 3 1.5.0-rc01、CameraX 1.6.2、ZXing core 3.5.4（二维码生成与解码，纯本地无 Google 服务依赖）、AGP 9.1.1、Gradle 9.3.1；`minSdk 26` / `targetSdk 36` / `compileSdk 37`。
+
+## 版本发布与自动更新
+
+### 应用内检查更新
+
+主界面右上角「设置」→「检查更新」。App 请求 `https://api.github.com/repos/qianshipoi/wol-tool/releases/latest`，按 `tag_name` 与当前 `versionName` 比较：
+
+- 只有远端版本更高时才提示更新，发布说明来自 GitHub Release；
+- 优先选择名称以 `WolTool` 开头、以 `.apk` 结尾的 Release 资源，下载到应用缓存后校验包名和 `versionCode`，再交给系统安装器；
+- 首次安装会打开「安装未知应用」授权页，授权后回到设置页点击「安装更新」继续；
+- 更新 APK 必须和已安装应用使用相同的签名密钥，否则 Android 会拒绝覆盖安装。当前手机上的调试签名版本切换到正式签名版本前需要先卸载一次（会清空 App 数据）。
+
+### 通过 tag 自动构建并发布
+
+`.github/workflows/release.yml` 在推送 `v*` tag（例如 `v1.3.0`）时运行：
+
+1. 校验 tag 与 `app/build.gradle.kts` 中的 `versionName` 一致；
+2. 在 GitHub 托管的 Ubuntu runner 上使用 JDK 17 安装 Android SDK 包并执行 `./gradlew :app:assembleRelease`；
+3. 使用仓库 Secrets 中的固定发布密钥签名 APK，并用 `apksigner` 校验；
+4. 创建 GitHub Release，上传 `WolTool-<versionName>.apk`。
+
+首次使用前，生成发布 keystore（**不要提交到仓库**），把它转换为单行 base64，并在仓库 `Settings → Secrets and variables → Actions` 添加以下 Repository secrets：
+
+| Secret | 内容 |
+| --- | --- |
+| `RELEASE_KEYSTORE_BASE64` | 发布 keystore 文件的 base64 文本 |
+| `RELEASE_KEYSTORE_PASSWORD` | keystore 密码 |
+| `RELEASE_KEY_ALIAS` | 密钥别名 |
+| `RELEASE_KEY_PASSWORD` | 密钥密码 |
+
+```bash
+keytool -genkeypair -v -keystore wol-release.jks -alias woltool -keyalg RSA -keysize 2048 -validity 10000
+base64 -w 0 wol-release.jks > wol-release.jks.b64                       # Linux
+# [Convert]::ToBase64String([IO.File]::ReadAllBytes("wol-release.jks")) | Set-Content wol-release.jks.b64  # Windows PowerShell
+```
+
+发布流程：先更新 `versionCode` / `versionName` 并提交，再推送 tag，例如 `git tag v1.3.0 && git push origin v1.3.0`。本地未设置 `WOLTOOL_RELEASE_*` 环境变量时仍可执行 `assembleRelease`，但产物是未签名 APK，不能用于覆盖安装。CI 缺少任一 Secret 会直接失败并输出缺失的 Secret 名称。
 
 ## 使用
 
@@ -130,9 +181,10 @@ curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/js
 | --- | --- |
 | `INTERNET` | 发送 UDP 魔术包；远程模式访问中继 API |
 | `ACCESS_NETWORK_STATE` | 读取网络类型与 IPv4，计算广播地址并绑定局域网 |
-| `POST_NOTIFICATIONS` | 中继前台服务常驻通知（Android 13+） |
+| `POST_NOTIFICATIONS` | 中继前台服务常驻通知、快捷开关唤醒结果通知（Android 13+） |
 | `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | 保持中继服务后台运行 |
 | `CAMERA` | 扫描中继二维码（仅扫码页按需申请，画面本地处理不上传） |
+| `REQUEST_INSTALL_PACKAGES` | 应用内更新下载 APK 后调起系统安装器 |
 
 App 不申请位置、存储等敏感权限，也不含任何分析或广告 SDK。
 
@@ -143,6 +195,9 @@ app/src/main/java/com/qianshi/woltool/
 ├── MainActivity.kt              # 入口与页面切换
 ├── WolViewModel.kt              # 唤醒状态与消息
 ├── data/                        # Device 模型、SharedPreferences 存储
+├── notification/                # 快捷开关唤醒结果通知
+├── tile/                        # 下拉快捷开关（TileService）
+├── update/                      # GitHub Releases 检查、下载与安装
 ├── wol/                         # 魔术包、UDP 发送、网络/广播地址
 ├── remote/
 │   ├── RelayService.kt          # 中继前台服务
@@ -161,6 +216,8 @@ app/src/main/java/com/qianshi/woltool/
 │   ├── RelayShareDialog.kt      # 分享二维码对话框
 │   ├── QrCodeImage.kt           # 二维码渲染
 │   ├── QrScannerScreen.kt       # 相机扫码 / 相册导入 / 权限兜底
+│   ├── SettingsScreen.kt        # 设置（通知、检查更新）
+│   ├── UpdateDialog.kt          # 更新下载进度与安装对话框
 │   └── theme/                   # Material 3 Expressive 主题
 └── widget/                      # 小组件 Provider 与配置页
 ```
@@ -185,7 +242,7 @@ app/src/main/java/com/qianshi/woltool/
 
 ## 验证情况
 
-- `:app:testDebugUnitTest`：45 个单元测试通过（魔术包、MAC 解析、网络地址、远程 URL 规范化、分享码编解码 19 个、二维码解码 10 个含 90/180/270 度旋转）；`:app:assembleDebug`、`:app:lintDebug` 通过。
+- `:app:testDebugUnitTest`：51 个单元测试通过（魔术包、MAC 解析、网络地址、远程 URL 规范化、分享码编解码 19 个、二维码解码 10 个含 90/180/270 度旋转、更新版本比较与 Release 解析）；`:app:assembleDebug`、`:app:lintDebug` 通过。
 - Android 14 模拟器端到端实测：添加/编辑/删除设备、主界面唤醒、小组件冷启动发送、中继 `/health` + `/api/devices` + `/api/wake`、预测式返回与转场动画。
 - 二维码实测：中继页生成二维码 → 导入相册 → 远程页扫码 → 自动填入地址与令牌并读取设备 → 通过中继唤醒成功；相机取景、权限页、返回键关闭扫码页、关闭后相机释放均正常。
 - 未验证项：真实手机「拍另一台手机屏幕」的实时扫码未实机测试（模拟器无拍摄条件），解码逻辑与相册导入共用同一实现。
