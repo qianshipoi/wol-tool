@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ToggleOn
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -65,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -94,6 +96,7 @@ fun DeviceListScreen(
     onEdit: (Device) -> Unit,
     onDelete: (Device) -> Unit,
     onOpenRemote: () -> Unit,
+    onOpenQuickTiles: () -> Unit,
     onShowHelp: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -198,7 +201,21 @@ fun DeviceListScreen(
             }
 
             item(key = "remote") {
-                RemoteEntryCard(onClick = onOpenRemote)
+                FeatureEntryCard(
+                    icon = Icons.Rounded.Cloud,
+                    title = "远程唤醒",
+                    subtitle = "通过 Tailscale 中继，从外网唤醒设备",
+                    onClick = onOpenRemote,
+                )
+            }
+
+            item(key = "quick_tiles") {
+                FeatureEntryCard(
+                    icon = Icons.Rounded.ToggleOn,
+                    title = "下拉快捷开关",
+                    subtitle = "在下拉面板中添加设备唤醒按钮",
+                    onClick = onOpenQuickTiles,
+                )
             }
 
             item(key = "help") {
@@ -589,7 +606,12 @@ private fun EmptyStateCard(
 }
 
 @Composable
-private fun RemoteEntryCard(onClick: () -> Unit) {
+private fun FeatureEntryCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -615,7 +637,7 @@ private fun RemoteEntryCard(onClick: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Cloud,
+                    imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(22.dp),
@@ -624,11 +646,11 @@ private fun RemoteEntryCard(onClick: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "远程唤醒",
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    text = "通过 Tailscale 中继，从外网唤醒设备",
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -1,5 +1,6 @@
 package com.qianshi.woltool
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,6 +43,7 @@ import com.qianshi.woltool.ui.DeviceListScreen
 import com.qianshi.woltool.ui.RemoteScreen
 import com.qianshi.woltool.ui.WakeHelpDialog
 import com.qianshi.woltool.ui.theme.WolToolTheme
+import com.qianshi.woltool.tile.QuickTileActivity
 import kotlinx.coroutines.CancellationException
 
 private sealed interface PendingRoute {
@@ -63,6 +66,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun WolApp(viewModel: WolViewModel = viewModel()) {
+    val context = LocalContext.current
     val devices by viewModel.devices.collectAsStateWithLifecycle()
     val wakingIds by viewModel.wakingIds.collectAsStateWithLifecycle()
 
@@ -189,6 +193,9 @@ private fun WolApp(viewModel: WolViewModel = viewModel()) {
                 onOpenRemote = {
                     openDefault()
                     showRemote = true
+                },
+                onOpenQuickTiles = {
+                    context.startActivity(Intent(context, QuickTileActivity::class.java))
                 },
                 onShowHelp = { showHelp = true },
             )

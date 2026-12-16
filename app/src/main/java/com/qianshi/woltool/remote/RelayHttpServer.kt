@@ -3,6 +3,7 @@ package com.qianshi.woltool.remote
 import android.content.Context
 import android.util.Log
 import com.qianshi.woltool.data.DeviceRepository
+import com.qianshi.woltool.tile.WolTileService
 import com.qianshi.woltool.widget.WolWidgetProvider
 import com.qianshi.woltool.wol.NetworkUtils
 import com.qianshi.woltool.wol.WolSender
@@ -167,6 +168,7 @@ class RelayHttpServer(
         val result = WolSender(appContext).wake(device)
         repository.recordWake(device.id, result.success)
         WolWidgetProvider.updateAll(appContext)
+        WolTileService.requestRefreshAll(appContext)
 
         if (!result.success) {
             return Response(

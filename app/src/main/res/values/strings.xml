@@ -3,4 +3,13 @@
     <string name="widget_description">一键唤醒局域网内支持 Wake-on-LAN 的设备</string>
     <string name="widget_default_name">设备名称</string>
     <string name="widget_status_idle">点按唤醒</string>
+    <string name="quick_tile_label">WOL 快捷开关 %1$d</string>
+    <string name="quick_tile_label_1">WOL 快捷开关 1</string>
+    <string name="quick_tile_label_2">WOL 快捷开关 2</string>
+    <string name="quick_tile_label_3">WOL 快捷开关 3</string>
+    <string name="quick_tile_label_4">WOL 快捷开关 4</string>
+    <string name="quick_tile_label_5">WOL 快捷开关 5</string>
+    <string name="quick_tile_label_6">WOL 快捷开关 6</string>
+    <string name="quick_tile_label_7">WOL 快捷开关 7</string>
+    <string name="quick_tile_label_8">WOL 快捷开关 8</string>
 </resources>

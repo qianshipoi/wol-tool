@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.qianshi.woltool.data.Device
 import com.qianshi.woltool.data.DeviceRepository
+import com.qianshi.woltool.tile.WolTileService
 import com.qianshi.woltool.widget.WolWidgetProvider
 import com.qianshi.woltool.wol.WolSender
 import kotlinx.coroutines.Dispatchers
@@ -36,13 +37,13 @@ class WolViewModel(application: Application) : AndroidViewModel(application) {
 
     fun save(device: Device) {
         repository.save(device)
-        refreshWidgets()
+        refreshSystemSurfaces()
         _messages.tryEmit("已保存「${device.name}」")
     }
 
     fun delete(device: Device) {
         repository.delete(device.id)
-        refreshWidgets()
+        refreshSystemSurfaces()
         _messages.tryEmit("已删除「${device.name}」")
     }
 
@@ -53,7 +54,7 @@ class WolViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val result = sender.wake(device)
                 repository.recordWake(device.id, result.success)
-                refreshWidgets()
+                refreshSystemSurfaces()
                 val message = if (result.success) {
                     "「${device.name}」${result.message}"
                 } else {
@@ -66,9 +67,10 @@ class WolViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun refreshWidgets() {
+    private fun refreshSystemSurfaces() {
         viewModelScope.launch(Dispatchers.IO) {
             WolWidgetProvider.updateAll(getApplication())
+            WolTileService.requestRefreshAll(getApplication())
         }
     }
 }

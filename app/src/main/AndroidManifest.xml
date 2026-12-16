@@ -64,6 +64,102 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/wol_widget_info" />
         </receiver>
+
+        <activity
+            android:name=".tile.QuickTileActivity"
+            android:exported="false" />
+
+        <receiver
+            android:name=".tile.TileWakeReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".tile.WolTileService1"
+            android:icon="@drawable/ic_tile_wake"
+            android:label="@string/quick_tile_label_1"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tile.WolTileService2"
+            android:icon="@drawable/ic_tile_wake"
+            android:label="@string/quick_tile_label_2"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tile.WolTileService3"
+            android:icon="@drawable/ic_tile_wake"
+            android:label="@string/quick_tile_label_3"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tile.WolTileService4"
+            android:icon="@drawable/ic_tile_wake"
+            android:label="@string/quick_tile_label_4"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tile.WolTileService5"
+            android:icon="@drawable/ic_tile_wake"
+            android:label="@string/quick_tile_label_5"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tile.WolTileService6"
+            android:icon="@drawable/ic_tile_wake"
+            android:label="@string/quick_tile_label_6"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tile.WolTileService7"
+            android:icon="@drawable/ic_tile_wake"
+            android:label="@string/quick_tile_label_7"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tile.WolTileService8"
+            android:icon="@drawable/ic_tile_wake"
+            android:label="@string/quick_tile_label_8"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>
