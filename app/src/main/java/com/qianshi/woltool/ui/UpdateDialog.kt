@@ -2,7 +2,14 @@ package com.qianshi.woltool.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -10,9 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qianshi.woltool.update.UpdateManager
+
+private val HeadingPattern = Regex("^#{1,6}\\s+(.+)$")
+private val BulletPattern = Regex("^[-*]\\s+(.+)$")
+private val InlineCodePattern = Regex("`([^`]+)`")
 
 @Composable
 fun UpdateDialog(
@@ -38,6 +48,10 @@ fun UpdateDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Text(
+                    text = "更新内容",
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 if (release.notes.isBlank()) {
                     Text(
                         text = "暂无更新说明",
@@ -45,12 +59,7 @@ fun UpdateDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    Text(
-                        text = release.notes,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 10,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    ReleaseNotes(release.notes)
                 }
                 if (downloading) {
                     val downloadProgress = progress
@@ -122,3 +131,46 @@ fun UpdateDialog(
         },
     )
 }
+
+@Composable
+private fun ReleaseNotes(notes: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 240.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        notes.lines().forEach { rawLine ->
+            val line = rawLine.trim()
+            when {
+                line.isEmpty() -> Spacer(Modifier.height(4.dp))
+                HeadingPattern.matches(line) -> Text(
+                    text = cleanNoteText(HeadingPattern.find(line)!!.groupValues[1]),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                BulletPattern.matches(line) -> Row {
+                    Text(
+                        text = "•",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = cleanNoteText(BulletPattern.find(line)!!.groupValues[1]),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                else -> Text(
+                    text = cleanNoteText(line),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private fun cleanNoteText(text: String): String =
+    text.replace("**", "").replace(InlineCodePattern, "$1").trim()

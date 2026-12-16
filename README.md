@@ -69,7 +69,7 @@ keyPassword=<key 密码>
 
 主界面右上角「设置」→「检查更新」。App 请求 `https://api.github.com/repos/qianshipoi/wol-tool/releases/latest`，按 `tag_name` 与当前 `versionName` 比较：
 
-- 只有远端版本更高时才提示更新，发布说明来自 GitHub Release；
+- 只有远端版本更高时才提示更新；弹窗中的「更新内容」来自 GitHub Release 正文，可滚动查看；
 - 优先选择名称以 `WolTool` 开头、以 `.apk` 结尾的 Release 资源，下载到应用缓存后校验包名和 `versionCode`，再交给系统安装器；
 - 首次安装会打开「安装未知应用」授权页，授权后回到设置页点击「安装更新」继续；
 - 更新 APK 必须和已安装应用使用相同的签名密钥，否则 Android 会拒绝覆盖安装。当前手机上的调试签名版本切换到正式签名版本前需要先卸载一次（会清空 App 数据）。
@@ -81,7 +81,8 @@ keyPassword=<key 密码>
 1. 校验 tag 与 `app/build.gradle.kts` 中的 `versionName` 一致；
 2. 在 GitHub 托管的 Ubuntu runner 上使用 JDK 17 安装 Android SDK 包并执行 `./gradlew :app:assembleRelease`；
 3. 使用仓库 Secrets 中的固定发布密钥签名 APK，并用 `apksigner` 校验；
-4. 创建 GitHub Release，上传 `WolTool-<versionName>.apk`。
+4. 根据上一个 tag 到当前 tag 的提交记录生成 `release-notes.md`；
+5. 创建 GitHub Release，使用生成的更新说明并上传 `WolTool-<versionName>.apk`。
 
 首次使用前，生成发布 keystore（**不要提交到仓库**），把它转换为单行 base64，并在仓库 `Settings → Secrets and variables → Actions` 添加以下 Repository secrets：
 
@@ -98,7 +99,36 @@ base64 -w 0 wol-release.jks > wol-release.jks.b64                       # Linux
 # [Convert]::ToBase64String([IO.File]::ReadAllBytes("wol-release.jks")) | Set-Content wol-release.jks.b64  # Windows PowerShell
 ```
 
-发布流程：先更新 `versionCode` / `versionName` 并提交，再推送 tag，例如 `git tag v1.3.0 && git push origin v1.3.0`。本地未设置 `WOLTOOL_RELEASE_*` 环境变量时仍可执行 `assembleRelease`，但产物是未签名 APK，不能用于覆盖安装。CI 缺少任一 Secret 会直接失败并输出缺失的 Secret 名称。
+发布流程：先更新 `versionCode` / `versionName` 并提交，再推送 tag，例如 `git tag v1.3.0 && git push origin v1.3.0`。本地没有配置发布签名（`keystore.properties` 和 `WOLTOOL_RELEASE_*` 都缺失）时仍可执行 `assembleRelease`，但产物是未签名 APK，不能用于覆盖安装。CI 缺少任一 Secret 会直接失败并输出缺失的 Secret 名称。
+
+### 更新日志提交约定
+
+更新说明由 `tools/generate-release-notes.mjs` 根据上一个 tag 到当前 tag 之间的非合并提交标题自动汇总。提交代码时直接按约定写好标题即可：
+
+| 提交标题前缀 | 归入更新说明的栏目 |
+| --- | --- |
+| `feat: ...` | 新功能 |
+| `fix: ...` | 问题修复 |
+| `perf: ...` | 性能优化 |
+| `refactor: ...` / `style: ...` | 体验优化 |
+| 其他前缀或没有约定前缀 | 其他改动 |
+
+`docs:`、`test:`、`build:`、`ci:`、`chore:` 属于开发维护改动，不进入用户可见的更新说明。可选的 scope（例如 `feat(tile): ...`）不会显示在更新说明中，建议在冒号后的标题里把用户能感知的变化写清楚。例如：
+
+```bash
+git commit -m "feat: 支持下拉快捷开关唤醒设备"
+git commit -m "fix: 修复设备列表长按删除后状态未刷新"
+```
+
+本地预览更新说明：
+
+```bash
+node tools/generate-release-notes.mjs --from v1.3.0 --to HEAD
+# 或者读取某个 tag 相对于上一个 tag 的提交：
+node tools/generate-release-notes.mjs --tag v1.3.0
+```
+
+没有上一个 tag 的首次发布会汇总该 tag 可达的全部提交。更新弹窗会把 `##` 栏目和 `-` 列表渲染成分组内容，并允许滚动查看完整说明。
 
 ## 使用
 
