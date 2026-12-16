@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ToggleOn
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
@@ -97,6 +98,7 @@ fun DeviceListScreen(
     onDelete: (Device) -> Unit,
     onOpenRemote: () -> Unit,
     onOpenQuickTiles: () -> Unit,
+    onOpenSettings: () -> Unit,
     onShowHelp: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -132,6 +134,9 @@ fun DeviceListScreen(
                 title = { Text("WOL 唤醒") },
                 subtitle = { Text("Wake-on-LAN") },
                 actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "设置")
+                    }
                     IconButton(onClick = onShowHelp) {
                         Icon(Icons.Rounded.Info, contentDescription = "使用说明")
                     }

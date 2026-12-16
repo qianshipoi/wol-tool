@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.qianshi.woltool.data.DeviceRepository
+import com.qianshi.woltool.notification.WakeNotifier
 import com.qianshi.woltool.wol.WolSender
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -31,11 +32,11 @@ class TileWakeReceiver : BroadcastReceiver() {
             try {
                 withTimeout(TIMEOUT_MILLIS) { wake(appContext, slot) }
             } catch (timeout: TimeoutCancellationException) {
-                recordFailure(appContext, slot)
+                recordFailure(appContext, slot, "发送超时")
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (exception: Exception) {
-                recordFailure(appContext, slot)
+                recordFailure(appContext, slot, exception.message ?: "发送失败")
             } finally {
                 QuickTileStore.clearPending(appContext, slot)
                 runCatching { WolTileService.requestRefresh(appContext, slot) }
@@ -48,14 +49,28 @@ class TileWakeReceiver : BroadcastReceiver() {
         val device = currentDevice(context, slot) ?: return
         val result = WolSender(context).wake(device)
         DeviceRepository.get(context).recordWake(device.id, result.success)
+        WakeNotifier.notifyResult(
+            context = context,
+            slot = slot,
+            deviceName = device.name,
+            success = result.success,
+            message = result.message,
+        )
     }
 
     private fun currentDevice(context: Context, slot: Int) =
         QuickTileStore.deviceId(context, slot)?.let { DeviceRepository.get(context).device(it) }
 
-    private fun recordFailure(context: Context, slot: Int) {
+    private fun recordFailure(context: Context, slot: Int, message: String) {
         val device = currentDevice(context, slot) ?: return
         runCatching { DeviceRepository.get(context).recordWake(device.id, false) }
+        WakeNotifier.notifyResult(
+            context = context,
+            slot = slot,
+            deviceName = device.name,
+            success = false,
+            message = message,
+        )
     }
 
     companion object {

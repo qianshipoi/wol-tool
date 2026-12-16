@@ -41,6 +41,7 @@ import com.qianshi.woltool.ui.ColorSplashTransition
 import com.qianshi.woltool.ui.DeviceEditorScreen
 import com.qianshi.woltool.ui.DeviceListScreen
 import com.qianshi.woltool.ui.RemoteScreen
+import com.qianshi.woltool.ui.SettingsActivity
 import com.qianshi.woltool.ui.WakeHelpDialog
 import com.qianshi.woltool.ui.theme.WolToolTheme
 import com.qianshi.woltool.tile.QuickTileActivity
@@ -196,6 +197,9 @@ private fun WolApp(viewModel: WolViewModel = viewModel()) {
                 },
                 onOpenQuickTiles = {
                     context.startActivity(Intent(context, QuickTileActivity::class.java))
+                },
+                onOpenSettings = {
+                    context.startActivity(Intent(context, SettingsActivity::class.java))
                 },
                 onShowHelp = { showHelp = true },
             )

@@ -69,6 +69,10 @@
             android:name=".tile.QuickTileActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false" />
+
         <receiver
             android:name=".tile.TileWakeReceiver"
             android:exported="false" />
